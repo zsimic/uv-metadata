@@ -24,6 +24,7 @@ METADATA_FILES = ("METADATA", "PKG-INFO", "entry_points.txt", "top_level.txt")
 INFO_DIR_RX = re.compile(r"^(.+\.(dist|egg)-info)/(" + "|".join(re.escape(f) for f in METADATA_FILES) + r")$")
 ROOT_PKG_INFO_RX = re.compile(r"^([^/]+)/PKG-INFO$")
 UV_PATH = os.environ.get("UV") or shutil.which("uv")  # `uv run` / `uvx` set $UV to the uv running them
+ARCHIVE_EXTENSIONS = (".tar.gz", ".tgz", ".tar.bz2", ".tar.xz", ".zip")
 BACKEND_ERROR_RX = re.compile(r"^(error|(?:[A-Z][a-z]*)+): (.+)$")
 LOG = logging.getLogger(__name__)
 
@@ -45,7 +46,7 @@ def canonical_git_url(url: str) -> str:
         # Autocorrect default git SSH URLs (allows copy-pasting from github.com)
         url = "git+ssh://" + url.replace(":", "/", 1)
 
-    elif url.startswith("https://") and not url.endswith(".git"):
+    elif url.startswith("https://") and not url.endswith(".git") and not urlsplit(url).path.lower().endswith(ARCHIVE_EXTENSIONS):
         url = f"git+{url}"
 
     return url
@@ -75,7 +76,7 @@ def get_metadata_from_pip_spec(pip_spec: str, python: str | None = None) -> dict
     - local *.dist-info or *.egg-info folder → read directly
     - local .whl or .tar.gz file → extract from archive
     - http(s) URL of a .whl (optionally as 'name @ url') → stream only its metadata
-    - git URL or other direct reference → install to temp dir, read dist-info
+    - git URL, source archive URL or other direct reference → install to temp dir, read dist-info
     - plain package name (optionally version-constrained) → resolve via uv without installing,
       then stream only the metadata from the remote wheel (much faster than a full install)
 
