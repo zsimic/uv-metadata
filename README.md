@@ -48,6 +48,9 @@ uvx uv-metadata ./mypackage-1.0.0.dist-info
 uvx uv-metadata https://example.com/mypackage-1.0.0-py3-none-any.whl
 uvx uv-metadata 'mypackage @ https://example.com/mypackage-1.0.0-py3-none-any.whl'
 
+# Remote source archive: build it in a temporary install
+uvx uv-metadata https://example.com/mypackage-1.0.0.tar.gz
+
 # Git repository, optionally at a revision
 uvx uv-metadata git+https://github.com/psf/requests@main
 ```

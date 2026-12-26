@@ -2,7 +2,10 @@
 
 `uv-metadata` turns several kinds of Python package sources into the same metadata dictionary.
 The CLI, routing, extraction, and subprocess integration all live in
-[`uv_metadata.py`](../uv_metadata.py); the [README](../README.md) owns user-facing usage.
+[`uv_metadata.py`](../uv_metadata.py).
+
+The [README](../README.md) is the whole user documentation, on purpose: this is a small tool with one
+main task. Keep it short enough to stay that way.
 
 Start with the question your change needs to answer:
 

@@ -1,0 +1,11 @@
+[build-system]
+requires = ["flit_core"]  # Small, no dependencies: the local index of `tests/conftest.py` has it
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "demo"
+version = "1.2.3"
+description = "Project that tests inspect as a folder, and as a git repo"
+
+[project.scripts]
+demo = "demo:main"

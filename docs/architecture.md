@@ -4,7 +4,8 @@ Start in [`uv_metadata.py`](../uv_metadata.py) at `get_metadata_from_pip_spec()`
 source handling. Existing paths win over package specifications; wheel URLs are recognized
 before the generic URL/Git branch. Preserve that order so direct wheel references keep
 their streaming path. `canonical_git_url()` also accepts copied GitHub HTTPS URLs and
-SSH shorthand; it uses URL heuristics rather than probing the remote.
+SSH shorthand; it uses URL heuristics rather than probing the remote: an `https://` URL is taken
+for a Git repository, unless its path ends like a source archive.
 
 Published-name resolution and source-tree inspection have different costs:
 
@@ -16,8 +17,9 @@ Published-name resolution and source-tree inspection have different costs:
 - `extract_metadata_from_project_folder()` creates a temporary uv environment and installs
   build requirements through `_UvIsolatedEnv`. `ProjectBuilder.metadata_path()` can fall
   back to building a wheel when the backend lacks a metadata hook. It executes backend code.
-- `extract_metadata_from_uv_install()` handles Git and other URL references with a temporary
-  install. It disables runtime dependency installation and expects exactly one dist-info folder.
+- `extract_metadata_from_uv_install()` handles Git, source archive and other URL references with a
+  temporary install. It disables runtime dependency installation and expects exactly one dist-info
+  folder.
 
 All paths converge on `extract_metadata_from_dist_info()` and `PathDistribution`.
 Archive readers copy selected metadata members into a synthetic dist-info directory and
