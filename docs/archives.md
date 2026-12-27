@@ -37,6 +37,7 @@ Some entry points are still missing, because only the build backend knows them: 
 archive finds them, because it gets installed. So does the name of the package, if it has a wheel.
 `top_level` has no such fallback.
 
+[`scripts/check_pypi.py`](../scripts/check_pypi.py) lists the popular packages that still miss some.
 In December 2026, out of the latest source archives of 641 popular packages, all had a root `PKG-INFO`,
 but 284 had no `.egg-info` of their own. For 90 of those, the wheel has entry points: `pyproject.toml`
 has the same ones for 84, `[tool.poetry]` for 4 (such as rsa), and 2 need a build (pex and cython).

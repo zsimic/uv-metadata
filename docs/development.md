@@ -15,6 +15,10 @@ projects: `demo`, and `broken`, whose backend fails with a message captured from
 To test which metadata gets picked from an archive, make one with `write_zip()`, in an order that a
 wrong rule fails on. Real archives can pass by luck: see [Reading archives](archives.md).
 
+After changing how archives are read, also run [`scripts/check_pypi.py`](../scripts/check_pypi.py): it
+compares what the source archives and wheels of popular packages say, on the real PyPI. It isn't part of
+`tox` or CI, because it needs the network, and new releases can change its result.
+
 Tests that build with a specific Python pass `invoker_python.executable`: `invoker_python` alone shows
 as `~/...` when it's in the home folder, a path that uv can't find.
 

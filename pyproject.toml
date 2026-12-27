@@ -103,4 +103,4 @@ reflow-break-code-spans = false  # Keep `some command` on one line, for grep
 absolute-links = "warn"  # Links are relative
 
 [tool.pyright]
-include = ["uv_metadata.py", "tests"]
+include = ["uv_metadata.py", "scripts", "tests"]
