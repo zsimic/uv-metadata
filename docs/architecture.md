@@ -26,14 +26,8 @@ Archive readers copy selected metadata members into a synthetic dist-info direct
 rename `PKG-INFO` to `METADATA`. Streaming reads the ZIP directory as well as metadata members, so it
 is not a PEP 658 sidecar-metadata request.
 
-An archive can also have the metadata of other packages: vendored ones, as in setuptools and flit_core,
-or test fixtures, as in the source archives of poetry and pyinstaller. Only the package's own counts:
-
-- In a wheel, it's the `.dist-info` directory at the root (`WheelReader`).
-- In a source archive, the root `PKG-INFO` says which package it is. The `.egg-info` directory of that
-  name takes precedence, because it also has the entry points. Only setuptools adds one: archives from
-  other backends, and old ones, depend on the root `PKG-INFO`.
-- In a source archive without a root `PKG-INFO`, it's the `.egg-info` directory closest to the root.
+Which members to select is less obvious than it seems: see [Reading archives](archives.md) before
+changing `find_metadata_members()`.
 
 Normalization belongs to the shared reader: legacy `UNKNOWN` and empty values disappear,
 and entry points and top-level imports come from their companion files. Keep CLI-only

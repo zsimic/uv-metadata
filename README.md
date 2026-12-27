@@ -60,6 +60,10 @@ when referring to a local file that may be missing, so it is treated as a path.
 Both `.dist-info` and `.egg-info` directories are accepted. Published packages without a
 wheel fall back to downloading and reading a source archive.
 
+Reading a source archive, local or from that fallback, usually finds no `entry_points` unless it was
+built with setuptools. To get them, give the URL of the archive, or the name of a package that has a
+wheel.
+
 ## Output and options
 
 The default output is an indented JSON object with sorted keys:
