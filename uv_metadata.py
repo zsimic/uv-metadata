@@ -9,6 +9,7 @@ import sys
 import tarfile
 import tempfile
 from abc import ABC, abstractmethod
+from email import message_from_bytes
 from importlib.metadata import PathDistribution
 from pathlib import Path
 from typing import NoReturn
@@ -20,8 +21,8 @@ from build import BuildBackendException, ProjectBuilder
 from build.env import IsolatedEnv
 from seekablehttpfile import SeekableHttpFile
 
-METADATA_FILES = ("METADATA", "PKG-INFO", "entry_points.txt", "top_level.txt")
-INFO_DIR_RX = re.compile(r"^(.+\.(dist|egg)-info)/(" + "|".join(re.escape(f) for f in METADATA_FILES) + r")$")
+DIST_INFO_RX = re.compile(r"^[^/]+\.dist-info/(METADATA|entry_points\.txt|top_level\.txt)$")
+EGG_INFO_RX = re.compile(r"^(?:.+/)?([^/]+)\.egg-info/(PKG-INFO|entry_points\.txt|top_level\.txt)$")
 ROOT_PKG_INFO_RX = re.compile(r"^([^/]+)/PKG-INFO$")
 UV_PATH = os.environ.get("UV") or shutil.which("uv")  # `uv run` / `uvx` set $UV to the uv running them
 ARCHIVE_EXTENSIONS = (".tar.gz", ".tgz", ".tar.bz2", ".tar.xz", ".zip")
@@ -137,7 +138,7 @@ def get_metadata_from_wheel_url(url: str) -> dict:
     central directory and its .dist-info metadata members.
     """
     streamed = SeekableHttpFile(url, check_etag=False)
-    with tempfile.TemporaryDirectory() as tmpdir, ZipReader(streamed) as reader:
+    with tempfile.TemporaryDirectory() as tmpdir, WheelReader(streamed) as reader:
         return reader.extracted_metadata_members(Path(tmpdir))
 
 
@@ -221,7 +222,8 @@ def extract_metadata_from_project_folder(project_folder: Path, python: str | Non
 def extract_metadata_from_file(path: Path) -> dict:
     """Extract metadata from a local .whl or .tar.gz file"""
     abort_if(not path.is_file(), f"File '{path}' does not exist")
-    reader_type = ZipReader if path.name.lower().endswith((".whl", ".zip")) else TarReader
+    name = path.name.lower()
+    reader_type = WheelReader if name.endswith(".whl") else ZipReader if name.endswith(".zip") else TarReader
     with tempfile.TemporaryDirectory() as tmpdir, reader_type(path) as reader:
         return reader.extracted_metadata_members(Path(tmpdir))
 
@@ -301,6 +303,11 @@ def _build_backend_problem(output: str | None) -> str | None:
     return None
 
 
+def _normalized_name(name: str) -> str:
+    """Package name in its canonical form: 'uv_metadata.egg-info' is for 'uv-metadata'"""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
 def _download_and_extract(url: str) -> dict:
     """Download an archive from a URL and extract metadata from it"""
     from urllib.request import urlopen
@@ -314,7 +321,7 @@ def _download_and_extract(url: str) -> dict:
 
 
 class MetadataReader(ABC):
-    """Context manager that abstracts extraction of metadata from zip/tar files"""
+    """Context manager that abstracts extraction of metadata from zip/tar files, source archives by default"""
 
     @abstractmethod
     def __enter__(self) -> "MetadataReader":
@@ -328,17 +335,25 @@ class MetadataReader(ABC):
         """Release underlying archive resources"""
 
     def find_metadata_members(self) -> list:
-        """Find archive members containing package metadata.
+        """Find archive members containing the package's own metadata, not that of vendored packages or test fixtures.
 
-        Prefers .dist-info/.egg-info directories, falls back to root-level PKG-INFO.
+        The root-level PKG-INFO says which package it is. The .egg-info directory of that name is preferred,
+        because it also has the entry points. A .dist-info directory is always about another package.
         """
         members = self.getmembers()
-        matched = [m for m in members if INFO_DIR_RX.match(self.filepath(m))]
-        if not matched:
-            matched = [m for m in members if ROOT_PKG_INFO_RX.match(self.filepath(m))]
+        root_pkg_info = [m for m in members if ROOT_PKG_INFO_RX.match(self.filepath(m))]
+        name = message_from_bytes(self.read_bytes(root_pkg_info[0]))["Name"] if root_pkg_info else None
+        by_folder: dict = {}
+        for member in members:
+            m = EGG_INFO_RX.match(self.filepath(member))
+            if m and (not name or _normalized_name(m.group(1)) == _normalized_name(name)):
+                by_folder.setdefault(os.path.dirname(self.filepath(member)), []).append(member)
 
-        abort_if(not matched, f"No metadata found in {self}")
-        return matched
+        if by_folder:
+            return by_folder[min(by_folder, key=lambda folder: folder.count("/"))]
+
+        abort_if(not root_pkg_info, f"No metadata found in {self}")
+        return root_pkg_info
 
     def extracted_metadata_members(self, tmpdir: Path) -> dict:
         members = self.find_metadata_members()
@@ -389,6 +404,14 @@ class ZipReader(MetadataReader):
 
     def read_bytes(self, member) -> bytes:
         return self.zip_file.read(member.filename)
+
+
+class WheelReader(ZipReader):
+    def find_metadata_members(self) -> list:
+        """A wheel's own metadata is in the .dist-info directory at its root, deeper ones are from vendored packages"""
+        matched = [m for m in self.getmembers() if DIST_INFO_RX.match(self.filepath(m))]
+        abort_if(not matched, f"No metadata found in {self}")
+        return matched
 
 
 class TarReader(MetadataReader):

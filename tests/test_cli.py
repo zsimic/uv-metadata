@@ -1,7 +1,9 @@
 import json
+import re
 import subprocess
 from pathlib import Path
 from urllib.request import urlopen
+from zipfile import ZipFile
 
 import pytest
 import runez
@@ -189,6 +191,56 @@ def test_single_key(cli):
     cli.run(SAMPLES / "demo", "-kname2")
     assert cli.failed
     assert "no key 'name2' in metadata" in cli.logged
+
+
+def write_zip(path, *folders):
+    """Zip file with minimal metadata in each folder, for the package that the folder is named after"""
+    with ZipFile(path, "w") as zf:
+        for folder in folders:
+            name = re.split(r"[-.]", folder.rpartition("/")[2])[0]
+            filename = "METADATA" if folder.endswith(".dist-info") else "PKG-INFO"
+            zf.writestr(f"{folder}/{filename}", f"Metadata-Version: 2.1\nName: {name}\nVersion: 1.0\n")
+            if folder.endswith("-info"):
+                zf.writestr(f"{folder}/entry_points.txt", f"[console_scripts]\n{name} = {name}:main\n")
+
+
+def check_sample(cli, path, entry_points=True):
+    cli.run(path)
+    assert cli.succeeded
+    payload = json.loads(cli.logged.stdout.contents())
+    assert payload["name"] == "sample"
+    assert payload.get("entry_points") == ({"console_scripts": {"sample": "sample:main"}} if entry_points else None)
+
+
+def test_nested_metadata_sdist(cli):
+    # The root PKG-INFO says which package it is, like in poetry's source archive: no .egg-info, except in test fixtures
+    write_zip("sample-1.0.zip", "sample-1.0", "sample-1.0/tests/other.egg-info", "sample-1.0/vendor/another-1.0.dist-info")
+    check_sample(cli, "sample-1.0.zip", entry_points=False)
+
+    # The package's own .egg-info is found by name, even if another one is closer to the root
+    write_zip("sample-1.0.zip", "sample-1.0", "sample-1.0/other.egg-info", "sample-1.0/src/sample.egg-info")
+    check_sample(cli, "sample-1.0.zip")
+
+    # Without a root PKG-INFO, the .egg-info closest to the root wins
+    write_zip("sample-1.0.zip", "sample-1.0/src/sample.egg-info", "sample-1.0/src/sample/_vendor/other.egg-info")
+    check_sample(cli, "sample-1.0.zip")
+
+    # Real case: flit_core vendors tomli
+    cli.run(SAMPLES / "flit_core-4.2.0.tar.gz", "-kname")
+    assert cli.succeeded
+    assert cli.logged.stdout.contents().strip() == "flit_core"
+
+
+def test_nested_metadata_wheel(cli):
+    # Vendored package, like in setuptools
+    write_zip("sample-1.0-py3-none-any.whl", "sample-1.0.dist-info", "sample/_vendor/other-1.0.dist-info")
+    check_sample(cli, "sample-1.0-py3-none-any.whl")
+
+    # A wheel's own metadata is at its root, nothing else can stand in for it
+    write_zip("sample-1.0-py3-none-any.whl", "sample/_vendor/other-1.0.dist-info")
+    cli.run("sample-1.0-py3-none-any.whl")
+    assert cli.failed
+    assert "No metadata found in" in cli.logged.stderr
 
 
 def test_wheel_url(cli, local_index):
