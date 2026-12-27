@@ -12,9 +12,9 @@ behavioral reference; the native command is a proposal, not a command shipped by
 The useful properties to carry into a native implementation are consistent metadata across source types,
 small wheel-metadata transfers, explicit Python targeting, and output that shell scripts can consume
 either as JSON or a selected value. The [architecture notes](architecture.md) explain where the Python
-implementation uses a build or temporary install to achieve this. One gap remains: reading a source
-archive as a file
-[can miss the entry points](archives.md#reading-a-source-archive-can-miss-the-entry-points).
+implementation uses a build or temporary install to achieve this. One gap remains: a source archive read
+as a file
+[doesn't always show its entry points](archives.md#a-source-archive-can-have-its-entry-points-elsewhere).
 
 A native implementation could improve on the current approach by:
 

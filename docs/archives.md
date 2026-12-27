@@ -26,21 +26,17 @@ Simpler rules work on most packages, then fail on popular ones:
 All files must come from the same folder. Otherwise the result looks valid, but has the name of one
 package and the entry points of another.
 
-## Reading a source archive can miss the entry points
+## A source archive can have its entry points elsewhere
 
 `entry_points` and `top_level` don't come from `PKG-INFO`, but from files next to it in `.egg-info`, a
-folder that only setuptools adds. So for a package built with another backend, such as httpx, the result
-depends on how it's given:
+folder that only setuptools adds. When that gives no entry points, `declared_entry_points()` looks for
+them in the `[project]` table of the root `pyproject.toml`.
 
-- Local source archive: no `entry_points`. They're not looked for in `pyproject.toml`.
-- URL of that source archive: they're there, because it gets installed.
-- Package name: they're there, because they come from the wheel. A published package that has no wheel
-  is read like a local source archive.
+Some entry points are still missing, because only the build backend knows them: those declared as
+`dynamic`, in `setup.py`, or in the backend's own table, such as `[tool.poetry]`. Giving the URL of the
+archive finds them, because it gets installed. So does the name of the package, if it has a wheel.
+`top_level` has no such fallback.
 
-This is common. In December 2026, out of the latest source archives of 641 popular packages, all had a
-root `PKG-INFO`, but 284 had no `.egg-info` of their own. For 90 of those, the wheel has entry points
-that reading the source archive misses. Most could be found without a build:
-
-- 84 have the same ones as the wheel in the `[project]` table of `pyproject.toml`.
-- 4 only have them in `[tool.poetry]`, the older way to declare them with poetry.
-- 2 need a build: pex, which declares them as `dynamic`, and cython, which has them in `setup.py`.
+In December 2026, out of the latest source archives of 641 popular packages, all had a root `PKG-INFO`,
+but 284 had no `.egg-info` of their own. For 90 of those, the wheel has entry points: `pyproject.toml`
+has the same ones for 84, `[tool.poetry]` for 4 (such as rsa), and 2 need a build (pex and cython).

@@ -212,6 +212,55 @@ def check_sample(cli, path, entry_points=True):
     assert payload.get("entry_points") == ({"console_scripts": {"sample": "sample:main"}} if entry_points else None)
 
 
+PYPROJECT = """
+[project]
+name = "sample"
+scripts = {declared = "sample:main"}
+gui-scripts = {declared-gui = "sample:gui"}
+
+[project.entry-points.pytest11]
+declared-plugin = "sample.plugin"
+"""
+
+
+def add_pyproject(path, folder, content=PYPROJECT):
+    with ZipFile(path, "a") as zf:
+        zf.writestr(f"{folder}/pyproject.toml", content)
+
+
+def test_entry_points_from_pyproject(cli):
+    # No .egg-info: fall back to what pyproject.toml declares, only the one at the root counts
+    write_zip("sample-1.0.zip", "sample-1.0")
+    add_pyproject("sample-1.0.zip", "sample-1.0/tests/other", content="[project]\nscripts = {other = 'other:main'}\n")
+    check_sample(cli, "sample-1.0.zip", entry_points=False)
+    add_pyproject("sample-1.0.zip", "sample-1.0")
+    cli.run("sample-1.0.zip", "-kentry_points")
+    assert cli.succeeded
+    assert json.loads(cli.logged.stdout.contents()) == {
+        "console_scripts": {"declared": "sample:main"},
+        "gui_scripts": {"declared-gui": "sample:gui"},
+        "pytest11": {"declared-plugin": "sample.plugin"},
+    }
+
+    # It's only a fallback: what .egg-info has wins
+    write_zip("sample-1.0.zip", "sample-1.0", "sample-1.0/sample.egg-info")
+    add_pyproject("sample-1.0.zip", "sample-1.0")
+    check_sample(cli, "sample-1.0.zip")
+
+    # Entry points that only a build can tell, and unreadable files, are not a failure
+    for content in ("[project]\ndynamic = ['scripts']\n", "[build-system]\n", "[oops"):
+        write_zip("sample-1.0.zip", "sample-1.0")
+        add_pyproject("sample-1.0.zip", "sample-1.0", content=content)
+        check_sample(cli, "sample-1.0.zip", entry_points=False)
+
+    # A wheel has all its entry points in .dist-info, a pyproject.toml in it is just a data file
+    with ZipFile("sample-1.0-py3-none-any.whl", "w") as zf:
+        zf.writestr("sample-1.0.dist-info/METADATA", "Metadata-Version: 2.1\nName: sample\nVersion: 1.0\n")
+
+    add_pyproject("sample-1.0-py3-none-any.whl", "sample")
+    check_sample(cli, "sample-1.0-py3-none-any.whl", entry_points=False)
+
+
 def test_nested_metadata_sdist(cli):
     # The root PKG-INFO says which package it is, like in poetry's source archive: no .egg-info, except in test fixtures
     write_zip("sample-1.0.zip", "sample-1.0", "sample-1.0/tests/other.egg-info", "sample-1.0/vendor/another-1.0.dist-info")

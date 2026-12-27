@@ -21,9 +21,15 @@ from build import BuildBackendException, ProjectBuilder
 from build.env import IsolatedEnv
 from seekablehttpfile import SeekableHttpFile
 
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib
+
 DIST_INFO_RX = re.compile(r"^[^/]+\.dist-info/(METADATA|entry_points\.txt|top_level\.txt)$")
 EGG_INFO_RX = re.compile(r"^(?:.+/)?([^/]+)\.egg-info/(PKG-INFO|entry_points\.txt|top_level\.txt)$")
 ROOT_PKG_INFO_RX = re.compile(r"^([^/]+)/PKG-INFO$")
+ROOT_PYPROJECT_RX = re.compile(r"^[^/]+/pyproject\.toml$")
 UV_PATH = os.environ.get("UV") or shutil.which("uv")  # `uv run` / `uvx` set $UV to the uv running them
 ARCHIVE_EXTENSIONS = (".tar.gz", ".tgz", ".tar.bz2", ".tar.xz", ".zip")
 BACKEND_ERROR_RX = re.compile(r"^(error|(?:[A-Z][a-z]*)+): (.+)$")
@@ -367,7 +373,35 @@ class MetadataReader(ABC):
 
             (info_dir / name).write_bytes(b)
 
-        return extract_metadata_from_dist_info(info_dir)
+        metadata = extract_metadata_from_dist_info(info_dir)
+        if "entry_points" not in metadata:
+            entry_points = self.declared_entry_points()
+            if entry_points:
+                metadata["entry_points"] = entry_points
+
+        return metadata
+
+    def declared_entry_points(self) -> dict:
+        """Entry points from the root pyproject.toml, for source archives that don't have them in .egg-info.
+
+        Those that only the build backend knows (declared as dynamic, or in its own way) are not found.
+        """
+        for member in self.getmembers():
+            if ROOT_PYPROJECT_RX.match(self.filepath(member)):
+                try:
+                    project = tomllib.loads(self.read_bytes(member).decode()).get("project", {})
+                except ValueError as e:
+                    LOG.debug("Can't read %s: %s", self.filepath(member), e)
+                    return {}
+
+                groups = {
+                    "console_scripts": project.get("scripts"),
+                    "gui_scripts": project.get("gui-scripts"),
+                    **project.get("entry-points", {}),
+                }
+                return {group: entries for group, entries in groups.items() if entries}
+
+        return {}
 
     @abstractmethod
     def filepath(self, member) -> str:
@@ -412,6 +446,10 @@ class WheelReader(ZipReader):
         matched = [m for m in self.getmembers() if DIST_INFO_RX.match(self.filepath(m))]
         abort_if(not matched, f"No metadata found in {self}")
         return matched
+
+    def declared_entry_points(self) -> dict:
+        """A wheel has all its entry points in .dist-info, a pyproject.toml in it is just a data file"""
+        return {}
 
 
 class TarReader(MetadataReader):

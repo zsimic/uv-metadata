@@ -20,6 +20,7 @@ dependencies = [
   "build",
   "pyproject-hooks",  # dependency of build but imported so stated here
   "seekablehttpfile",  # HTTP range requests for streaming remote wheel metadata
+  "tomli; python_version < '3.11'",  # `tomllib` in later versions
 ]
 
 [dependency-groups]
