@@ -23,9 +23,11 @@ Published-name resolution and source-tree inspection have different costs:
 
 All paths converge on `extract_metadata_from_dist_info()` and `PathDistribution`.
 Archive readers copy selected metadata members into a synthetic dist-info directory and
-rename `PKG-INFO` to `METADATA`. Directory metadata takes precedence over the archive's
-root package `PKG-INFO`; old source archives depend on that fallback. Streaming reads the
-ZIP directory as well as metadata members, so it is not a PEP 658 sidecar-metadata request.
+rename `PKG-INFO` to `METADATA`. Streaming reads the ZIP directory as well as metadata members, so it
+is not a PEP 658 sidecar-metadata request.
+
+Which members to select is less obvious than it seems: see [Reading archives](archives.md) before
+changing `find_metadata_members()`.
 
 Normalization belongs to the shared reader: legacy `UNKNOWN` and empty values disappear,
 and entry points and top-level imports come from their companion files. Keep CLI-only

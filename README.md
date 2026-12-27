@@ -60,6 +60,10 @@ when referring to a local file that may be missing, so it is treated as a path.
 Both `.dist-info` and `.egg-info` directories are accepted. Published packages without a
 wheel fall back to downloading and reading a source archive.
 
+A source archive that is read this way, or as a local file, shows the `entry_points` that setuptools
+saved in it, or those in the `[project]` table of its `pyproject.toml`. Others need a build: to get
+them, give the URL of the archive.
+
 ## Output and options
 
 The default output is an indented JSON object with sorted keys:

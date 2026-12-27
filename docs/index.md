@@ -11,6 +11,8 @@ Start with the question your change needs to answer:
 
 - [Architecture](architecture.md): where inputs converge, how resolution differs from
   building, and which compatibility details extraction must preserve.
+- [Reading archives](archives.md): how to tell a package's own metadata from that of the packages it
+  vendors, and where to find the entry points.
 - [Development](development.md): how the test harness reaches the CLI, which checks differ
   between local tox and CI, and how releases get their version and publish credentials.
 - [Native uv proposal](uv-metadata-proposal.md): the motivation for a native command and
